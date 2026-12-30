@@ -149,3 +149,77 @@ h1{font-size:clamp(42px,11.6vw,71px);margin:16px 0 7px}.role{font-size:clamp(23p
 @media(max-width:360px){
 .brand{font-size:14px;gap:4px;white-space:nowrap}.brand img{width:27px}.resume svg{display:none}.hero-links .btn{font-size:12px;padding-inline:12px}.hero-links .btn svg{display:none}.hero-links{gap:6px}.socials{gap:0}.status{letter-spacing:.1px}
 }
+
+/* The skill groups sit between the introduction and the work samples. */
+#skills{padding-block:clamp(38px,3.4vw,55px);border-bottom:1px solid var(--line)}
+.expertise{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:28px;--gutter:clamp(16px,2vw,30px);gap:32px calc(var(--gutter)*2)}
+.expertise>div{display:flex;flex-direction:column;position:relative}
+.expertise>div+div:before{content:"";position:absolute;left:calc(-1 * var(--gutter));top:3px;bottom:3px;width:1px;background:var(--line)}
+.expertise h3{display:flex;align-items:center;gap:10px;letter-spacing:-.035em;font-size:clamp(17px,1.35vw,19px)}
+.expertise h3 svg{color:var(--blue);flex:none;width:23px;height:23px}
+.expertise p{font-size:15px;line-height:1.6;margin:12px 0 0;letter-spacing:-.012em}
+.expertise .text-link{font-size:13.5px;margin-top:auto;padding-top:14px}
+.knowledge article:first-child{padding-top:0;border:0}
+@media(max-width:1140px){
+  .expertise{grid-template-columns:1fr 1fr}
+  .expertise>div:nth-child(3):before{display:none}
+}
+@media(max-width:760px){
+  .expertise{margin-top:23px;gap:24px 30px}
+  .expertise>div+div:before{display:none}
+}
+@media(max-width:600px){
+  .expertise{grid-template-columns:1fr;gap:19px}
+  .expertise>div{padding-left:35px}
+  .expertise h3 svg{position:absolute;left:0;top:0}
+  .expertise p{font-size:14px;margin-top:6px}
+  .expertise .text-link{padding-top:7px}
+  .expertise>div+div{padding-top:18px;border-top:1px solid var(--line)}
+  .expertise>div+div h3 svg{top:18px}
+}
+
+/* The three SVGs share one viewBox. Each callout travels with its own layer. */
+.plane{position:relative}
+.plane:not(.substrate){position:absolute;inset:0}
+.guides{opacity:.62}
+.reading{position:absolute;bottom:-1px;left:0;right:0;height:2px;pointer-events:none;transform:scaleX(0);transform-origin:left center;background:linear-gradient(90deg,var(--button),#639bff)}
+header{transition:box-shadow .32s ease}
+header.scrolled{box-shadow:0 6px 26px #0a246009}
+@media(min-width:761px){
+  nav a{position:relative}
+  nav a:after{content:"";height:2px;position:absolute;bottom:-7px;left:0;right:0;border-radius:3px;background:var(--blue);transform-origin:left;transform:scaleX(0);transition:transform .35s cubic-bezier(.25,.75,.25,1)}
+  nav a.active:after,nav a:hover:after{transform:scaleX(1)}
+}
+@media(min-width:901px){
+  #experience .split>div:first-child{align-self:start;position:sticky;top:124px}
+}
+@keyframes fill-track{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes assemble{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,var(--travel),0)}}
+@keyframes hide-guides{from{opacity:.62}to{opacity:0}}
+@keyframes pass-image{from{translate:0 -3%}to{translate:0 3%}}
+@keyframes pop-in{from{opacity:0;transform:translateY(16px) scale(.984)}to{opacity:1;transform:none}}
+@keyframes veil{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  .processor{--run:clamp(300px,29vw,430px)}
+  .die{--travel:27%}
+  .interposer{--travel:13%}
+  .card-heading svg,.text-link svg{transition:transform .35s cubic-bezier(.2,.75,.2,1)}
+  .text-link:hover svg,.card:is(:hover,:focus-within) .card-heading svg{transform:translate(2px,-2px)}
+  dialog[open]{animation:pop-in .32s cubic-bezier(.2,.8,.2,1)}
+  dialog[open]::backdrop{animation:veil .24s ease-out}
+  @supports (animation-timeline:scroll()) and (animation-range:0px 100px){
+    .reading{animation:fill-track linear both;animation-timeline:scroll(root block)}
+    .die,.interposer,.guides{
+      animation:assemble linear both;
+      animation-timeline:scroll(root block);
+      animation-range:0px var(--run)
+    }
+    .guides{animation-name:hide-guides;animation-range-end:calc(var(--run)*.64)}
+    .card,.visual{overflow:clip}
+    .visual{view-timeline:--card-art block}
+    .visual img{scale:1.07;animation:pass-image linear both;animation-timeline:--card-art}
+  }
+}
+@media(max-width:760px){.processor{--run:clamp(365px,62svh,540px)}}
+@media(prefers-reduced-motion:reduce){#experience .split>div:first-child{position:static}}
+@media print{.reading,.guides{display:none}*{animation:none!important}}

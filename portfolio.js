@@ -27,21 +27,113 @@ document.addEventListener('focusin',e => {
   if (!nav.contains(e.target) && !menu.contains(e.target)) expand(false);
 });
 const links = all('nav a');
-function highlight() {
-  const current = scrollY + innerHeight >= root.scrollHeight - 2 ? links.at(-1) :
-    links.filter(a => $(a.hash).getBoundingClientRect().top <= innerHeight * .33).at(-1);
-  links.forEach(a => a.classList.toggle('active',a === current));
+const sections = links.map(link => $(link.hash));
+const header = $('header'), track = $('.reading');
+const die = $('.die'), carrier = $('.interposer'), guides = $('.guides');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const timelines = CSS.supports('(animation-timeline:scroll()) and (animation-range:0px 100px)');
+const ease = 'cubic-bezier(.2,.75,.2,1)';
+let frame = 0, previous = -2;
+
+// Preserve native wheel, touch and keyboard scrolling. Older browsers use
+// the same vertical offsets as the compositor-driven timelines in CSS.
+function trackPosition() {
+  frame = 0;
+  const y = Math.max(0,window.scrollY);
+  const maxY = Math.max(1,root.scrollHeight - innerHeight);
+  const section = y >= maxY - 2 ? sections.length - 1 :
+    sections.reduce((index,el,i) => el.getBoundingClientRect().top <= Math.max(100,innerHeight * .31) ? i : index,-1);
+  if (section !== previous) {
+    links.forEach((a,i) => {
+      a.classList.toggle('active',i === section);
+      if (i === section) a.setAttribute('aria-current','location');
+      else a.removeAttribute('aria-current');
+    });
+    previous = section;
+  }
+  header.classList.toggle('scrolled',y > 6);
+  if (!timelines && !reduced.matches) {
+    const run = innerWidth <= 760 ? Math.min(540,Math.max(365,innerHeight * .62)) :
+      Math.min(430,Math.max(300,innerWidth * .29));
+    const t = Math.min(1,y/run);
+    die.style.transform = 'translate3d(0,'+t*27+'%,0)';
+    carrier.style.transform = 'translate3d(0,'+t*13+'%,0)';
+    guides.style.opacity = String(.62*Math.max(0,1-t/.64));
+    track.style.transform = 'scaleX('+Math.min(1,y/maxY)+')';
+  }
 }
-window.addEventListener('scroll',highlight,{passive:true});
-window.addEventListener('resize',highlight);
-highlight();
-const filters = all('[data-filter]');
+function queueUpdate() {
+  if (!frame) frame = requestAnimationFrame(trackPosition);
+}
+window.addEventListener('scroll',queueUpdate,{passive:true});
+window.addEventListener('resize',queueUpdate);
+window.addEventListener('pageshow',queueUpdate);
+trackPosition();
+
+// Content is fully visible by default, including with scripts disabled.
+// Only animate newly arriving items. A fast jump never hides the destination.
+const moving = new Map();
+function move(el,from,ms=610,delay=0) {
+  if (reduced.matches || !el.animate) return;
+  moving.get(el)?.cancel();
+  const animation = el.animate([from,{opacity:1,translate:'0 0'}],
+    {duration:ms,delay,easing:ease,fill:'backwards'});
+  moving.set(el,animation);
+  animation.onfinish = () => moving.delete(el);
+}
+function rise(el,delay=0,offset=30) {
+  move(el,{opacity:.12,translate:'0 '+offset+'px'},640,delay);
+}
+if (!reduced.matches && !location.hash && scrollY < 2) {
+  all('.bio > *').forEach((el,i) => rise(el,i*48,16));
+  if ($('.processor').animate) $('.processor').animate([{opacity:.25,scale:'.975'},{opacity:1,scale:'1'}],{duration:720,easing:ease});
+}
+let arrivals;
+if ('IntersectionObserver' in window) {
+  arrivals = new IntersectionObserver(entries => {
+    let lastY = -Infinity, delay = 0;
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      arrivals.unobserve(e.target);
+      const y = e.boundingClientRect.top;
+      if (y < innerHeight*.48 || reduced.matches || e.target.matches(':focus-within')) continue;
+      delay = Math.abs(lastY-y)<8 ? delay+55 : 0;
+      lastY = y;
+      rise(e.target,delay,e.target.matches('.card') ? 38 : 25);
+    }
+  });
+  all('#skills h2,.expertise>div,.project-head,.card,#experience .split>div:first-child,.jobs article,#education h2,.knowledge article,#contact .split>*')
+    .forEach(el => {if (el.getBoundingClientRect().top >= innerHeight - 2) arrivals.observe(el)});
+}
+reduced.addEventListener('change',() => {
+  for (const animation of moving.values()) animation.cancel();
+  moving.clear();
+  if (!timelines) [die,carrier,track,guides].forEach(el=>el.removeAttribute('style'));
+  queueUpdate();
+});
+
+const filters = all('[data-filter]'), cards = all('.card');
 filters.forEach(f => f.onclick = () => {
+  if (f.getAttribute('aria-pressed') === 'true') return;
+  const old = new Map(cards.filter(c=>!c.hidden).map(c=>[c,c.getBoundingClientRect()]));
   filters.forEach(b => b.setAttribute('aria-pressed',String(b===f)));
-  all('.card').forEach(c => {
+  cards.forEach(c => {
+    arrivals?.unobserve(c);
+    moving.get(c)?.cancel();
+    moving.delete(c);
     c.hidden = f.dataset.filter !== 'all' && !c.dataset.focus.split(' ').includes(f.dataset.filter);
   });
-  highlight();
+  const next = cards.filter(c=>!c.hidden).map(c=>[c,c.getBoundingClientRect()]);
+  for (const [c,rect] of next) {
+    if (rect.top > innerHeight || rect.bottom < 0) continue;
+    const start = old.get(c);
+    if (!start) move(c,{opacity:.12,translate:'0 16px'},380,45);
+    else if (rect.x !== start.x || rect.y !== start.y) {
+      const dx = start.x-rect.x, dy = start.y-rect.y;
+      move(c, {opacity:.76,translate:Math.abs(dy)>48 ? '0 24px' : dx+'px '+dy+'px'},420);
+    }
+  }
+  queueUpdate();
 });
 let resetCopy;
 $('#copy-email').onclick = async () => {
@@ -162,9 +254,10 @@ all('a[href^="#project/"]').forEach(a => a.onclick = event => {
 function dismiss() {
   if (history.state?.fromPortfolio) history.back();
   else {
-    history.replaceState(null,'','#projects');
+    const section = activeHash === '#project/cache' ? '#skills' : '#projects';
+    history.replaceState(null,'',section);
     route();
-    $('#projects').scrollIntoView({behavior:'instant'});
+    $(section).scrollIntoView({behavior:'instant'});
   }
 }
 $('#exit').onclick = dismiss;
